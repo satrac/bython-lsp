@@ -1,0 +1,95 @@
+# bython-lsp
+
+An LSP proxy that lets [basedpyright](https://github.com/DetachHead/basedpyright)
+analyze Bython `.by` brace-syntax modules, plus runner/debug adapter scripts
+that let debugpy set breakpoints in `.by` source.
+
+The runtime translator lives in the sibling project
+`../bython-runtime-sample/brace_import.py` (override with
+`BYTHON_RUNTIME_DIR`). The proxy reuses it so `.by` semantics stay identical.
+
+## How it works
+
+```text
+editor (Neovim / VS Code)
+        │  LSP over stdio, language=bython, original .by/.py URIs
+        ▼
+bython_lsp.py proxy
+  ├─ LSP checks if .by: translate with line-preserving mapping
+  ├─ builds a temporary mirror workspace:
+  │    .by  -> translated .py files
+  │    .py/.pyi/config files -> symlinks to originals
+  ├─ forwards translated docs/requests to basedpyright
+  └─ maps diagnostics/hover/edits/URIs back to original files
+        │
+        ▼
+basedpyright-langserver --stdio
+```
+
+Because translation preserves line numbers:
+
+- Diagnostics, hover, completion, signature help, definitions, references,
+  document symbols, highlights, inlay hints, semantic tokens, rename/code
+  actions, and pull/push diagnostics map back to `.by` lines/columns.
+- Cross-language navigation works in both directions: ordinary `.py` files can
+  go to definitions in `.by` modules, and `.by` modules can go to `.py` files.
+- The temporary mirror is removed when the proxy exits.
+
+Limitations: single workspace root; lazy resolve for completion/code-action/
+inlay-hint items is disabled in the advertised capabilities (core completions
+and edits work, but provider-specific resolve docs are not requested);
+formatting is not provided by basedpyright and is not mapped.
+
+## Requirements
+
+- Python 3.10+
+- `basedpyright-langserver`. Auto-detection checks `--basedpyright`,
+  `BYTHON_BASEDPYRIGHT`, `PATH`, and the Mason path
+  `~/.local/share/nvim/mason/bin/basedpyright-langserver`.
+
+## CLI
+
+```bash
+python3 ~/shared/dev/bython-lsp/bython_lsp.py --stdio
+python3 ~/shared/dev/bython-lsp/bython_lsp.py --stdio \
+  --basedpyright /path/to/basedpyright-langserver
+```
+
+Debug logging: set `BYTHON_LSP_DEBUG=1` (stderr) or pass `--log-file PATH`.
+
+## Neovim / VS Code integration
+
+- Neovim config lives in `~/.dotfiles/nvim/.config/nvim/lua/config/lsp.lua`
+  (`bython_basedpyright` client using this proxy) and filetype/syntax support
+  in `ftdetect/bython.lua`, `syntax/bython.vim`, and
+  `after/ftplugin/bython.lua`.
+- VS Code extension lives in `../vscode-bython` and launches this proxy with
+  `vscode-languageclient`.
+
+## Debugging `.by` files
+
+`bython_run.py` translates and executes a `.by` script with the original
+`.by` filename and line numbers in code objects. `bython_debug_adapter.py`
+launches debugpy's DAP adapter, using system debugpy if installed or falling
+back to debugpy bundled in the VS Code `ms-python.debugpy` extension.
+
+```bash
+python3 bython_run.py ../bython-runtime-sample/samples/app.by
+```
+
+- Neovim: `dap.configurations.bython` launches `bython_run.py` through
+  `bython_debug_adapter.py`; breakpoints in `.by` lines bind directly.
+- VS Code: the `vscode-bython` extension contributes the `bython` debug type
+  and converts a `.by` `program` into the runner invocation. Breakpoints,
+  stepping, stack traces, locals/watch, and evaluate work against `.by` lines.
+
+## Tests
+
+```bash
+cd ~/shared/dev/bython-lsp
+python3 -m unittest discover -s tests -v
+```
+
+Tests include end-to-end checks against the real basedpyright language server
+when it is installed (`find_basedpyright()`), plus text-map and workspace
+mirror unit tests.
