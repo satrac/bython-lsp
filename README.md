@@ -40,9 +40,25 @@ inlay-hint items is disabled in the advertised capabilities (core completions
 and edits work, but provider-specific resolve docs are not requested);
 formatting is not provided by basedpyright and is not mapped.
 
+## Diagnostics and type-checking mode
+
+The proxy forwards basedpyright's diagnostics unchanged (only mapping URIs and
+ranges), so noise or strictness comes from basedpyright settings, not the
+proxy. The VS Code extension and the Neovim `bython_basedpyright` client default
+`.by` files to `diagnosticMode = "openFilesOnly"` and
+`typeCheckingMode = "standard"` because basedpyright's own default is
+`recommended`, which reports many unknown/unannotated-type warnings on lightly
+typed code. Explicit `basedpyright.analysis.typeCheckingMode` settings or a
+project `pyrightconfig.json`/`pyproject.toml` override these defaults.
+
+Under `recommended`, annotate heterogeneous containers explicitly (for example
+`dict[str, tuple[float, ...]]` instead of a dict mixing floats and tuples) and
+use `@override` on overridden subclass methods if you want to silence
+`reportImplicitOverride` warnings.
+
 ## Requirements
 
-- Python 3.10+
+- Python 3.12+ (runtime translator uses `typing.override`)
 - `basedpyright-langserver`. Auto-detection checks `--basedpyright`,
   `BYTHON_BASEDPYRIGHT`, `PATH`, and the Mason path
   `~/.local/share/nvim/mason/bin/basedpyright-langserver`.
@@ -59,12 +75,19 @@ Debug logging: set `BYTHON_LSP_DEBUG=1` (stderr) or pass `--log-file PATH`.
 
 ## Neovim / VS Code integration
 
-- Neovim config lives in `~/.dotfiles/nvim/.config/nvim/lua/config/lsp.lua`
-  (`bython_basedpyright` client using this proxy) and filetype/syntax support
-  in `ftdetect/bython.lua`, `syntax/bython.vim`, and
-  `after/ftplugin/bython.lua`.
+- Neovim config lives in `~/.dotfiles/nvim/.config/nvim/lua/config/lsp.lua`.
+  The `bython_basedpyright` client serves filetype `bython` through this proxy.
+  The regular `basedpyright` Python client also uses the proxy only when the
+  workspace contains `.by` files; ordinary Python-only projects use
+  `basedpyright-langserver` directly and do not need this project installed.
+  Mixed `.py`/`.by` projects therefore resolve cross-language imports without
+  `.pyi` stubs. Filetype/syntax support lives in `ftdetect/bython.lua`,
+  `syntax/bython.vim`, and `after/ftplugin/bython.lua`.
 - VS Code extension lives in `../vscode-bython` and launches this proxy with
-  `vscode-languageclient`.
+  `vscode-languageclient`. Set `bython.lsp.includePython: true` and
+  `python.languageServer: "None"` in workspace settings to have the proxy serve
+  both `.py` and `.by` files; `.py` files resolve `.by` modules through the
+  mirror workspace with no stub files.
 
 ## Debugging `.by` files
 
@@ -91,5 +114,9 @@ python3 -m unittest discover -s tests -v
 ```
 
 Tests include end-to-end checks against the real basedpyright language server
-when it is installed (`find_basedpyright()`), plus text-map and workspace
-mirror unit tests.
+when it is installed (`find_basedpyright()`), text-map and workspace mirror unit
+tests, runner tests, and DAP integration tests through the debug adapter wrapper
+(breakpoints in Allman K&R/mixed `.by` files and imported `.by` modules, stack
+frames, locals, evaluate, stepping, and termination). DAP tests are skipped
+automatically if neither system debugpy nor VS Code's bundled debugpy is
+available.

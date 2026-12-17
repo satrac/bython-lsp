@@ -147,6 +147,10 @@ class ProxyIntegrationTests(unittest.TestCase):
     def test_hover_completion_symbols_and_cross_language_definition(self) -> None:
         self._open(self.geo_uri, GEOMETRY_BY, "bython")
         self._open(self.main_uri, MAIN_PY, "python")
+        self.assertEqual(
+            self.client.wait_diagnostics(self.main_uri, timeout=20),
+            [],
+        )
 
         # Hover on `scale` in geometry.by should map back to original lines/cols.
         hover = self.client.request(
