@@ -4,9 +4,11 @@ An LSP proxy that lets [basedpyright](https://github.com/DetachHead/basedpyright
 analyze Bython `.by` brace-syntax modules, plus runner/debug adapter scripts
 that let debugpy set breakpoints in `.by` source.
 
-The runtime translator lives in the sibling project
-`../bython-runtime-sample/brace_import.py` (override with
-`BYTHON_RUNTIME_DIR`). The proxy reuses it so `.by` semantics stay identical.
+The runtime translator comes from the packaged `bython-runtime` project
+(`bython_runtime`, sibling checkout `../bython-runtime/src`, or an installed
+package). It falls back to the legacy `../bython-runtime-sample/brace_import.py`;
+`BYTHON_RUNTIME_DIR` may override the runtime project location. The proxy reuses
+the translator so `.by` semantics stay identical.
 
 ## How it works
 
@@ -59,6 +61,8 @@ use `@override` on overridden subclass methods if you want to silence
 ## Requirements
 
 - Python 3.12+ (runtime translator uses `typing.override`)
+- `bython-runtime` installed, or a sibling checkout at `../bython-runtime`
+  (legacy fallback: `../bython-runtime-sample`)
 - `basedpyright-langserver`. Auto-detection checks `--basedpyright`,
   `BYTHON_BASEDPYRIGHT`, `PATH`, and the Mason path
   `~/.local/share/nvim/mason/bin/basedpyright-langserver`.

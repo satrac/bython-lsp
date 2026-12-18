@@ -18,7 +18,7 @@ PROJECT_DIR = Path(__file__).resolve().parent
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
-from bython_lsp.translate import translate  # noqa: E402
+from bython_lsp.translate import install_hook, translate  # noqa: E402
 from bython_lsp.workspace import read_source  # noqa: E402
 
 
@@ -33,6 +33,7 @@ def run_script(script_path: str, script_args: list[str] | None = None) -> None:
     if cwd not in sys.path:
         sys.path.insert(0, cwd)
 
+    install_hook()
     source = read_source(full_path)
     code = compile(translate(source), full_path, "exec")
 
